@@ -1,0 +1,32 @@
+import Certified
+
+#print axioms WalkTree.certified
+#print axioms WalkTree.all_dimensions
+#print axioms WalkTree.pattern
+#print axioms WalkTree.post
+#print axioms WalkTree.from_neighbors
+#print axioms WalkTree.initial_value
+#print axioms WalkTree.score_map
+#print axioms WalkTree.no_duplicates
+#print axioms WalkTree.reverse_edge
+#print axioms WalkTree.no_loop
+#print axioms WalkTree.nbr_vertex
+#print axioms WalkTree.connected
+#print axioms WalkTree.acyclic
+#print axioms WalkTree.trivalent
+#print axioms WalkTree.rigid_words
+#print axioms WalkTree.quadratic
+#print axioms WalkTree.least
+#print axioms WalkTree.enough
+#print axioms WalkTree.words_spec
+#print axioms WalkTree.exact_cube
+#print axioms WalkTree.sync_base
+#print axioms WalkTree.compile_tick
+#print axioms WalkTree.split
+#print axioms WalkTree.branch_wave
+#print axioms WalkTree.wave_step
+#print axioms WalkTree.final_step
+#print axioms WalkTree.one_round_saved
+#print axioms WalkTree.saved_vertices
+#print axioms WalkTree.complement
+#print axioms WalkTree.clipped_isometry

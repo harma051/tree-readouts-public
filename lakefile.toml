@@ -1,0 +1,11 @@
+name = "tree-readouts"
+defaultTargets = ["Proofs"]
+
+[[lean_lib]]
+name = "Proofs"
+srcDir = "lean"
+roots = [
+  "TreeReadout", "WalkTree", "Switches", "Signals", "TreeCube",
+  "Family", "Vertices", "GraphTheorem", "Certified", "Dimension",
+  "FourTrees", "Audit"
+]

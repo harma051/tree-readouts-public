@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When tree colors split · Distance refinement</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#152d35;--accent:#006b62;--red:#b64024;--line:#cbd4ce;--paper:#f8f7f1}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:32px 30px 50px}
+header{border-top:5px solid var(--ink);padding:18px 0}
+.eyebrow,th,.heading{font-size:.75rem;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
+.eyebrow{color:var(--accent)}
+h1{font:normal clamp(2.4rem,6vw,4rem)/1.06 Georgia,serif;letter-spacing:-.04em;margin:10px 0}
+h2{margin:4px 0;font:normal 1.65rem Georgia,serif}
+p{margin:7px 0 10px;max-width:80ch}
+nav,.controls,.steps,.caption,.legend{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+nav{gap:2px;border-bottom:1px solid var(--line)}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:1px solid var(--line);border-radius:5px;background:transparent;padding:6px 15px}
+nav button{font-weight:650;border:none;border-radius:0;padding:12px 18px;border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ba7910;outline-offset:3px}
+select{border:1px solid #839996;border-radius:4px;padding:4px 9px;background:white}
+input{accent-color:var(--accent);width:min(240px,45vw)}
+.controls,.steps{padding:14px 0}
+.controls{gap:18px 40px}
+label{display:flex;gap:10px;align-items:center;font-size:.93rem;font-weight:600}
+output,.value,table{font-variant-numeric:tabular-nums}
+output{min-width:2em}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid var(--line);padding:14px 0;gap:16px}
+.value{font:normal clamp(1.7rem,4vw,2.6rem) Georgia,serif;font-variant-numeric:tabular-nums}
+.steps{gap:7px}
+.steps button{padding:5px 12px}
+.steps button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+.caption{justify-content:space-between;gap:0 18px}
+.legend,#status,footer{font-size:.9rem;color:#445c60}
+.dot{display:inline-block;background:var(--accent);width:10px;height:10px;border-radius:50%;margin-right:6px}
+.dot.lost{background:var(--red);border-radius:1px}
+figure{margin:0}
+#diagram{background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+svg{display:block;width:100%;height:auto}
+svg line{stroke:#99a7ab;stroke-width:1.2}
+svg .path{stroke:var(--ink);stroke-width:2}
+svg text{font:600 13px system-ui;fill:var(--ink)}
+svg .focus{stroke:var(--ink);stroke-width:1.5;fill:white}
+svg .panel{font-size:12px;letter-spacing:.14em;fill:#617479}
+#status{min-height:1.6em}
+.tableWrap{overflow-x:auto}
+table{border-collapse:collapse;text-align:right;width:100%;white-space:nowrap}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+td.accent{color:var(--red);font-weight:700}
+tr.current{background:#e0eee8}
+section{margin:20px 0}
+footer{border-top:1px solid var(--line);padding-top:14px}
+a{color:var(--accent)}
+@media(max-width:650px){
+ main{padding:16px 14px 28px}.stats{gap:8px}.heading{font-size:.62rem;letter-spacing:.04em}
+ nav button{font-size:.86rem;padding:10px 8px}.controls{gap:12px}label{flex-wrap:wrap}
+ #diagram{overflow-x:auto}svg{min-width:660px}.steps button{font-size:.85rem;padding:6px 9px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="eyebrow">Tree readouts &nbsp; / &nbsp; Distance refinement</div>
+<h1>When tree colors split</h1>
+<p>Each vertex starts with the same color. In a round, it records how many vertices of each color it sees at each distance. Watch what changes when one more round is allowed.</p>
+</header>
+<nav aria-label="Experiment">
+<button id="pair" aria-pressed="true">Compare two trees</button>
+<button id="solo" aria-pressed="false">Compare two vertices</button>
+</nav>
+<div class="controls">
+<label>Rounds tied <select id="r"><option>1</option><option selected>2</option><option>3</option></select></label>
+<label><span id="knobLabel">Extra vertices per tree</span>
+<input id="knob" type="range" min="0" max="30" value="26" aria-labelledby="knobLabel">
+<output id="number" for="knob">26</output></label>
+<button id="minimum">Use minimum size</button>
+<button id="trace">Trace a minimum pair</button>
+</div>
+<div class="stats" id="stats"></div>
+<div class="caption">
+<div class="steps" id="steps" role="group" aria-label="View round"></div>
+<div class="legend" id="legend"></div>
+</div>
+<figure>
+<div id="diagram"></div>
+<figcaption id="status" aria-live="polite"></figcaption>
+</figure>
+<section>
+<h2 id="title"></h2>
+<p id="explain"></p>
+<div class="tableWrap"><table id="table"></table></div>
+<h2 style="margin-top:24px">Inside the update</h2>
+<p id="entries"></p>
+</section>
+<footer>
+Distances come from breadth-first search on the displayed trees. The comparison uses one shared color dictionary in each round. The formulas are checked against the computed results. No network or installation required.
+<p><a href="https://github.com/harma051/tree-readouts/blob/main/deletions/uniform.md">Uniform proof</a> · <a href="https://github.com/harma051/tree-readouts/blob/main/deletions/spacing.md">Distance theorem</a> · <a href="https://github.com/harma051/tree-readouts/blob/main/deletions/overlap.md">Matching theorem</a> · <a href="https://github.com/harma051/tree-readouts/blob/main/deletions/rows.md">Input theorem</a> · <a href="https://github.com/harma051/tree-readouts/blob/main/deletions/quarters.md">Four equal groups</a></p>
+</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const price=r=>(14*4**r-2)/3;
+function forests(r){
+  let a=[[],[[],[]]], b=[[[]],[[]]];
+  for(let i=0;i<r;i++) [a,b]=[[a.concat(a),b.concat(b)],[a.concat(b),a.concat(b)]];
+  return [a,b];
+}
+function graph(){
+  const adj=[],pt=[],edges=[];
+  function vertex(x,y){adj.push([]);pt.push([x,y]);return adj.length-1}
+  function edge(i,j,spine=false){adj[i].push(j);adj[j].push(i);edges.push([i,j,spine])}
+  function branch(t,p,x,y,span,dy){
+    if(!t.length)return;
+    const dx=span/t.length;
+    t.forEach((child,i)=>{
+      const xx=x+dx*(i-(t.length-1)/2);
+      const w=vertex(xx,y+dy);
+      edge(p,w);
+      branch(child,w,xx,y+dy,dx,dy);
+    });
+  }
+  return {adj,pt,edges,vertex,edge,branch};
+}
+function pairTree(t,r,extra){
+  const g=graph(),s=extra?38:16;
+  const a=g.vertex(0,-s),b=g.vertex(0,s);
+  if(!extra)g.edge(a,b,true);
+  else{
+    const root=g.vertex(0,0);g.center=root;
+    g.edge(root,a,true);g.edge(root,b,true);
+    const count=extra-1;
+    for(let i=0;i<count;i++){
+      const x=(i%2?1:-1)*(26+Math.floor(i/2)*196/Math.max(1,Math.ceil(count/2)-1));
+      g.edge(root,g.vertex(x,(Math.floor(i/2)%2?1:-1)*12));
+    }
+  }
+  const dy=(196-s)/(r+1);
+  g.branch(t[0],a,0,-s,460,-dy);
+  g.branch(t[1],b,0,s,460,dy);
+  return g;
+}
+function oneTree(r,D){
+  const g=graph(),cheap=r===1&&D>1&&D%2===1;
+  const path=[];
+  if(cheap){
+    const j=(D-3)/2,step=Math.min(90,900/D);
+    for(let i=0;i<=D;i++)path.push(g.vertex((i-D/2)*step,0));
+    for(const [where,n,dy] of [[j,2,-51],[D-j,1,-51],[D-j-1,3,51]]){
+      let prev=path[where];
+      for(let i=1;i<=n;i++){
+        const w=g.vertex(g.pt[path[where]][0],i*dy);g.edge(prev,w);prev=w;
+      }
+    }
+  }else{
+    const [a,b]=forests(r-1);
+    const h=Math.min(104,D*18);
+    for(let i=0;i<=D;i++)path.push(g.vertex(0,(2*i/D-1)*h));
+    const dy=(200-h)/(r+1);
+    g.branch(a,path[0],0,-h,930,-dy);
+    g.branch(b,path[D],0,h,930,dy);
+  }
+  for(let i=1;i<=D;i++)g.edge(path[i-1],path[i],true);
+  g.focus=[path[0],path[D]];
+  g.cheap=cheap;
+  return g;
+}
+function distances(g){
+  return g.adj.map((_,x)=>{
+    const d=Array(g.adj.length).fill(-1),q=[x];d[x]=0;
+    for(let i=0;i<q.length;i++){
+      const v=q[i];
+      for(const w of g.adj[v])if(d[w]<0){d[w]=d[v]+1;q.push(w)}
+    }
+    if(q.length!==d.length||g.edges.length!==d.length-1)throw Error("Invalid tree");
+    return d;
+  });
+}
+function history(graphs,r){
+  const dist=graphs.map(distances);
+  const rows=[graphs.map(g=>g.adj.map(()=>0))];
+  for(let i=0;i<r;i++){
+    const palette=new Map(),old=rows.at(-1);
+    rows.push(dist.map((mat,k)=>mat.map((d,x)=>{
+      const code=d.map((v,j)=>v*2048+old[k][j]).sort((a,b)=>a-b);
+      const key=old[k][x]+"|"+code.join(",");
+      if(!palette.has(key))palette.set(key,palette.size);
+      return palette.get(key);
+    })));
+    if(palette.size>=2048)throw Error("Color radix exceeded");
+  }
+  return {dist,rows};
+}
+function matching(left,right){
+  const queues=new Map();
+  for(const [i,c] of left.entries()){
+    if(!queues.has(c))queues.set(c,[]);
+    queues.get(c).push(i);
+  }
+  const keep=[left.map(()=>false),right.map(()=>false)];
+  let count=0;
+  right.forEach((c,j)=>{
+    const q=queues.get(c);
+    if(q?.length){keep[0][q.pop()]=true;keep[1][j]=true;count++}
+  });
+  return {keep,count};
+}
+function run(solo,r,m){
+  const graphs=solo?[oneTree(r,m)]:forests(r).map(t=>pairTree(t,r,m));
+  const n=graphs[0].adj.length;
+  const {dist,rows}=history(graphs,r+2);
+  const focus=graphs[0].focus;
+  const verify=v=>{if(!v)throw Error("Unexpected refinement result")};
+  const results=rows.map((row,i)=>{
+    if(!solo){
+      const {keep,count}=matching(...row);
+      verify(count===(i<=r?n:i===r+1?m:0));
+      return {keep,count};
+    }
+    const [a,b]=focus,colors=row[0],same=colors[a]===colors[b];
+    verify(same===(i<=r));
+    return {same,colors:[colors[a],colors[b]],keep:[colors.map(c=>c===colors[a])]};
+  });
+  if(solo){
+    verify(dist[0][focus[0]][focus[1]]===m);
+    verify(n===(graphs[0].cheap?m+7:2*price(r-1)+m+1));
+  }else verify(n===price(r)+m&&graphs[1].adj.length===n);
+  // Compare whole (distance, old color) entries in the splitting update.
+  // The center of a padded tree survives one round longer than the histogram.
+  let lost=null;
+  if(solo||m>0){
+    const layer=solo?r:r+1;
+    const input=(t,x)=>dist[t][x].map((d,v)=>d+","+rows[layer][t][v]);
+    const left=solo?input(0,focus[0]):input(0,graphs[0].center);
+    const right=solo?input(0,focus[1]):input(1,graphs[1].center);
+    lost=n-matching(left,right).count;
+    if(solo&&r>=2)verify(lost===2*price(r-1));
+    if(!solo){
+      const tied=i=>rows[i][0][graphs[0].center]===rows[i][1][graphs[1].center];
+      verify(tied(layer)&&!tied(layer+1)&&lost===price(r));
+    }
+  }
+  return {n,r,m,graphs,results,rows,lost};
+}
+
+const teal="#006b62",rust="#b64024",gray="#aab9b7";
+// On minimum pairs, group each noncentral match by its source and target side.
+// Centers have indices 0 and 1. Distances, not drawing positions, pick the sides.
+const groupColors=[teal,"#6740a0","#b3421b","#1f659b","#152d35"];
+const groupNames=["Top to top","Top to bottom","Bottom to top","Bottom to bottom"];
+function traceGroups(data,shuffle){
+  const {n,r,graphs,rows}=data;
+  const [a,b]=rows[r];
+  const pool=new Map();
+  b.forEach((c,i)=>{
+    if(!pool.has(c))pool.set(c,[]);
+    pool.get(c).push(i);
+  });
+  const sides=graphs.map(g=>{
+    const [d,e]=distances(g);
+    return d.map((x,i)=>i<2?-1:Number(x>e[i]));
+  });
+  const groups=[Array(n),Array(n)],counts=[0,0,0,0,0];
+  a.forEach((c,i)=>{
+    const q=pool.get(c);
+    const j=q.splice(shuffle?Math.floor(Math.random()*q.length):0,1)[0];
+    const left=sides[0][i],right=sides[1][j];
+    if((left===-1)!==(right===-1)||b[j]!==c)throw Error("Invalid match");
+    const k=left<0?4:2*left+right;
+    groups[0][i]=groups[1][j]=k;
+    counts[k]++;
+  });
+  if(counts[4]!==2||counts.slice(0,4).some(v=>v!==price(r-1)))throw Error("Incorrect side counts");
+  return {groups,counts};
+}
+function draw(g,center,flags,r,solo,index,groups){
+  const radius=solo?[0,6.5,5,4][r]:[0,5,3.5,1.6][r];
+  const point=i=>[g.pt[i][0]+center,g.pt[i][1]+237];
+  const ink=[];
+  if(!solo)ink.push('<text class="panel" x="'+(center-234)+'" y="24">TREE '+(index?"B":"A")+'</text>');
+  for(const [i,j,spine] of g.edges){
+    const [x,y]=point(i),[u,v]=point(j);
+    ink.push('<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" class="'+(spine?"path":"")+'"/>');
+  }
+  for(const [i] of g.pt.entries()){
+    const [x,y]=point(i),focus=solo&&g.focus.includes(i);
+    const b=solo&&i===g.focus[1]&&!flags[i];
+    const color=groups?groupColors[groups[i]]:flags[i]?teal:(!solo||b?rust:gray);
+    const s=groups&&i<2?6:focus?7:radius;
+    if(focus){
+      const right=g.cheap||i===g.focus[0];
+      const shift=g.cheap&&i===g.focus[0]?-25:right?25:-25;
+      ink.push('<circle cx="'+x+'" cy="'+y+'" r="10" class="focus"/><text text-anchor="middle" x="'+(x+shift)+'" y="'+(y+5)+'">'+(i===g.focus[0]?"x":"y")+'</text>');
+    }
+    ink.push(color===rust?
+      '<rect x="'+(x-s)+'" y="'+(y-s)+'" width="'+(2*s)+'" height="'+(2*s)+'" fill="'+color+'"/>':
+      '<circle cx="'+x+'" cy="'+y+'" r="'+s+'" fill="'+color+'"/>');
+  }
+  return ink.join("");
+}
+let solo=false,data,active=3,trace=null;
+function paint(){
+  const {n,r,m,graphs,results,rows,lost}=data;
+  const now=results[active];
+  $("trace").hidden=solo||r<2;
+  $("trace").textContent=trace?"Shuffle matching":"Trace a minimum pair";
+  const stats=solo?[["Distance",m],["Minimum order",n],["First split",r+1]]:
+    [["Vertices per tree",n],["Matched now",now.count],["Unmatched now",n-now.count]];
+  $("stats").innerHTML=stats.map(([k,v])=>'<div><div class="heading">'+k+'</div><div class="value">'+v+'</div></div>').join("");
+  $("steps").innerHTML='<span class="heading">Round</span>'+results.map((_,i)=>
+    '<button aria-pressed="'+(active===i)+'" data-i="'+i+'">'+i+'</button>').join("");
+  $("legend").innerHTML='<span><i class="dot"></i>'+(solo?"Same color as x":"Matched")+'</span><span><i class="dot lost"></i>'+(solo?"y after split":"Unmatched")+'</span>';
+  if(trace)$("legend").innerHTML=groupNames.map((g,i)=>
+    '<span><i class="dot" style="background:'+groupColors[i]+'"></i>'+g+' · '+trace.counts[i]+'</span>').join("");
+  const label=solo?"A tree with two designated vertices at distance "+m:"Two trees with "+now.count+" matched vertices per tree";
+  $("diagram").innerHTML='<svg viewBox="0 0 1020 463" role="img" aria-label="'+label+'">'+
+    (solo?"":'<line x1="510" y1="10" x2="510" y2="453" opacity=".35"/>')+
+    graphs.map((g,i)=>draw(g,solo?510:255+i*510,now.keep[i],r,solo,i,trace?.groups[i])).join("")+'</svg>';
+  $("status").textContent="Round "+active+". "+(solo?
+    (now.same?"The two selected vertices still have the same color.":"The selected vertices have different colors.")+
+      " Gray vertices have a different color from x.":
+    (now.count===n?"Every vertex can be matched by color.":now.count?
+      "A maximum matching keeps "+now.count+" vertices per tree.":"No color occurs in both trees."));
+  $("title").textContent=solo?(graphs[0].cheap?"The odd-distance exception":"Why the path costs one vertex per edge"):
+    price(r)+" vertices lose their matches at once";
+  $("explain").textContent=solo?
+    (graphs[0].cheap?"Six vertices lie off the dark path. The two endpoints see those six at the same distances in different orders. A second round sees the difference.":
+      "The dark path joins two different rooted forests. Its "+(m-1)+" internal vertices add to the "+(2*price(r-1)+2)+" vertices in the adjacent example.") :
+    "The trees tie for "+r+" round"+(r===1?"":"s")+". In the next round, "+
+      (m===0?"no colors survive across the two trees.":m===1?"only the new center keeps its match.":
+      "the new center and its "+(m-1)+" extra "+(m===2?"leaf keep":"leaves keep")+" their matches.")+
+    " This is the largest possible overlap at the first split.";
+  $("entries").textContent=solo?
+    "To make round "+(r+1)+", x and y each use "+n+" entries of the form (distance, round "+r+" color). "+
+    (n-lost)+" match exactly, leaving "+lost+" unmatched per side. "+
+    (r>=2?"This is the smallest possible loss at this distance.":"This is a count for this example.") :
+    m===0?"Add at least one extra vertex to compare the inputs at the two new centers.":
+    "The two centers still have the same color in round "+(r+1)+", when the whole trees first separate. "+
+    "For round "+(r+2)+", each center uses "+n+" entries of the form (distance, round "+(r+1)+" color). "+
+    (n-lost)+" match, leaving "+lost+" unmatched per side. This is the smallest possible loss when the trees have just separated.";
+  if(trace){
+    $("status").textContent="Round "+r+". The two dark centers in each tree are set aside. Each other dot shows the source and destination of its match.";
+    $("title").textContent="Every matching forces four equal groups";
+    $("explain").textContent="Match vertices of A to vertices of B by their round "+r+" color. "+
+      "Each side sends "+trace.counts[0]+" vertices to each side of the other tree. Shuffle the matches within each color. "+
+      "The individual assignments can change, but the four counts cannot. Select any round to return to the overlap view.";
+  }
+  const headers=solo?["Round","Color of x","Color of y","Classes","Result"]:
+    ["Round","Classes in A","Classes in B","Matched","Unmatched"];
+  $("table").innerHTML="<thead><tr>"+headers.map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+
+    results.map((t,i)=>{
+      const classes=rows[i].map(s=>new Set(s).size);
+      const cells=solo?[i,...t.colors,classes[0],t.same?"Equal":"Different"]:[i,...classes,t.count,n-t.count];
+      return '<tr class="'+(i===active?"current":"")+'">'+cells.map((v,j)=>
+        '<td class="'+(j===4&&i>r?"accent":"")+'">'+v+'</td>').join("")+"</tr>"
+    }).join("")+"</tbody>";
+}
+function refresh(){
+  trace=null;
+  const r=Number($("r").value),m=Number($("knob").value);
+  $("number").textContent=m;
+  data=run(solo,r,m);
+  active=r+1;
+  paint();
+}
+function choose(single){
+  solo=single;
+  $("pair").setAttribute("aria-pressed",String(!solo));
+  $("solo").setAttribute("aria-pressed",String(solo));
+  $("knobLabel").textContent=solo?"Distance between x and y":"Extra vertices per tree";
+  $("knob").min=solo?1:0;
+  $("knob").max=solo?11:30;
+  $("knob").value=solo?3:26;
+  $("minimum").textContent=solo?"Use adjacent vertices":"Use minimum size";
+  refresh();
+}
+$("pair").onclick=()=>choose(false);
+$("solo").onclick=()=>choose(true);
+$("minimum").onclick=()=>{$("knob").value=solo?1:0;refresh()};
+$("trace").onclick=()=>{
+  if(solo||data.r<2)return;
+  if(data.m!==0){
+    $("knob").value=0;
+    refresh();
+  }
+  active=data.r;
+  trace=traceGroups(data,Boolean(trace));
+  paint();
+};
+$("r").onchange=refresh;
+$("knob").oninput=refresh;
+$("steps").onclick=e=>{
+  const i=e.target.dataset.i;
+  if(i!==undefined){
+    trace=null;active=Number(i);paint();
+    $("steps").querySelector('[data-i="'+active+'"]').focus();
+  }
+};
+refresh();
+</script>
+</body>
+</html>

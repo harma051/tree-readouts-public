@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How long a walk? · Tree readouts</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f6f5ef;color:#142e37;font:16px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:1020px;margin:auto;padding:4vh 24px 8vh}
+header{border-top:5px solid;padding-top:20px}
+h1{font:normal clamp(2.25rem,6vw,4.2rem)/1.04 Georgia,serif;letter-spacing:-.035em;margin:12px 0}
+h2{font:normal 1.65rem Georgia,serif;margin:12px 0}
+p{margin:8px 0 16px;max-width:74ch}
+.small{color:#455e63;font-size:.9rem}
+.eyebrow,th{font:bold .75rem/1.5 system-ui;letter-spacing:.1em;text-transform:uppercase}
+section{border-top:1px solid #a8b8b9;margin:22px 0;padding-top:16px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px}
+select,button{color:inherit;font:inherit;cursor:pointer}
+select{padding:6px 10px;background:white;border:1px solid #a8b8b9}
+input{accent-color:#136558}
+input[type=range]{width:min(400px,80vw);vertical-align:middle}
+label{font-size:.93rem}
+output,td,#result{font-variant-numeric:tabular-nums}
+#map{display:grid;gap:4px;margin:12px 0}
+#map>span{align-self:center;font-size:.85rem;text-align:center}
+#map button{border:0;padding:10px 0;font-size:.88rem;min-width:0}
+#map button[aria-pressed=true]{outline:3px solid #172f35;outline-offset:1px;position:relative;z-index:2}
+.same{background:#d7e5df;color:#144b42}
+.split{color:white;background:#9b401d}
+#result{font-weight:bold;font-size:1.1rem}
+#answer{padding:16px 18px;margin:14px 0}
+#detail{font-size:.92rem}
+figure{background:#fff;margin:8px 0 12px;padding:10px 14px;border:1px solid #d7dfdb}
+figcaption{font-size:.88rem;font-weight:600}
+svg{display:block;width:100%;height:auto}
+#math{font:1.2rem Georgia,serif}
+a{color:#136558}
+code{overflow-wrap:anywhere}
+@media(max-width:600px){main{padding:20px 12px}#map button,#map>span{font-size:.72rem}#map{gap:3px}.controls{gap:10px}figure{padding:8px}}
+</style>
+<main>
+<header>
+<div class="eyebrow">Tree readouts &nbsp; / &nbsp; Distance refinement</div>
+<h1>How long a walk?</h1>
+<p>Give every vertex its closed-walk counts up to a chosen length.
+In each round it learns the distances to all vertices of each color.
+How soon do the two trees have different color histograms?</p>
+</header>
+<div class="controls">
+<label>Vertices per tree <select id="order">
+<option value="1">18</option><option value="2" selected>74</option><option value="3">298</option>
+</select></label>
+<label><input id="ecc" type="checkbox"> Also give each vertex its eccentricity</label>
+</div>
+<section>
+<div class="eyebrow">The theorem's prediction</div>
+<h2>Pick a cell</h2>
+<p class="small">Columns group walk lengths with the same outcome. Rows count completed distance updates. Pale cells agree. Rust cells separate.</p>
+<div id="map"></div>
+<div class="controls">
+<label>Walk length <b>L = <output id="len">6</output></b> &nbsp;
+<input aria-label="Maximum initial walk length" id="length" type="range" min="0" value="6"></label>
+<label>Rounds <select id="round"></select></label>
+</div>
+<div id="answer" aria-live="polite"><div id="result"></div><div id="detail"></div></div>
+</section>
+<section>
+<div class="eyebrow">Independent calculation</div>
+<h2>Where the counts change</h2>
+<p class="small">Rust dots mark every vertex whose color occurs more often on its own side. Both trees use the same color dictionary. Point to a vertex for its current color and return count.</p>
+<figure><figcaption id="cap0"></figcaption><svg id="plot0" role="img" aria-label="Unbalanced tree"></svg></figure>
+<figure><figcaption id="cap1"></figcaption><svg id="plot1" role="img" aria-label="Balanced tree"></svg></figure>
+<p id="trace"></p>
+</section>
+<section>
+<div class="eyebrow">The general rule</div>
+<p id="math">Agreement ⇔ k ≤ r and L &lt; 4 · 2<sup>r−k</sup> − 2</p>
+<p id="explain"></p>
+<p class="small">The diagrams use actual adjacency lists. Integer arithmetic counts walks by repeatedly sending each count to every neighbor. Breadth-first search gives distances. Each update assigns a common color to identical histograms of (distance, previous color) and identical previous colors. No network connection is needed.</p>
+<a href="https://github.com/harma051/tree-readouts/blob/main/deletions/cutoffs.md">Proof guide</a> &nbsp; · &nbsp;
+<a href="https://github.com/harma051/tree-readouts/blob/main/deletions/Speedup.lean">Lean theorem</a>
+</section>
+</main>
+<script>
+"use strict";
+const cutoff = r => 4 * 2**r - 2;
+const agrees = (r,k,L) => k <= r && L < cutoff(r-k);
+
+function trees(r) {
+  let a = [[], [[],[]]], b = [[[]],[[]]];
+  for (let i=0;i<r;i++) [a,b] = [[[...a,...a],[...b,...b]],[[...a,...b],[...a,...b]]];
+  return [a,b].map(pair => {
+    const graph=[], pos=[];
+    let leaf=0;
+    function add(children,level) {
+      const v=graph.length;
+      graph.push([]);
+      const lo=leaf;
+      for (const child of children) {
+        const w=add(child,level+1);
+        graph[v].push(w);
+        graph[w].push(v);
+      }
+      if (!children.length) leaf++;
+      pos[v]=[(lo+leaf)/2,level];
+      return v;
+    }
+    const x=add(pair[0],0), y=add(pair[1],0);
+    graph[x].push(y);
+    graph[y].push(x);
+    const distances=graph.map((_,v)=>{
+      const row=graph.map(()=>-1), queue=[v];
+      row[v]=0;
+      for(const i of queue) for(const w of graph[i]) if(row[w]<0) {
+        row[w]=row[i]+1;
+        queue.push(w);
+      }
+      return row;
+    });
+    const j=cutoff(r);
+    const walks=graph.map((_,v)=>{
+      const row=[1n];
+      let col=graph.map((_,i)=>i===v?1n:0n);
+      for(let n=1;n<=2*j;n++){
+        col=graph.map(adj=>{
+          let value=0n;
+          for(const w of adj) value+=col[w];
+          return value;
+        });
+        row.push(col[v]);
+      }
+      return row;
+    });
+    return {graph,distances,walks,pos,leaf,ends:[x,y]};
+  });
+}
+
+function evaluate(data,k,L,ecc) {
+  const palette=new Map();
+  function color(key) {
+    if(!palette.has(key)) palette.set(key,1+palette.size);
+    return palette.get(key);
+  }
+  let colors=data.map(d=>d.walks.map((row,v)=>color(
+    (ecc?Math.max(...d.distances[v]):0)+"|"+row.slice(0,L+1).join(","))));
+  for(let i=0;i<k;i++){
+    palette.clear();
+    colors=data.map(({distances},side)=>distances.map((row,v)=>{
+      const bag=new Map();
+      row.forEach((d,u)=>{
+        const key=d+":"+colors[side][u];
+        bag.set(key,1+(bag.get(key)||0));
+      });
+      return color(colors[side][v]+"|"+JSON.stringify([...bag].sort()));
+    }));
+  }
+  const hist=colors.map(row=>{
+    const counts=new Map();
+    for(const v of row) counts.set(v,1+(counts.get(v)||0));
+    return counts;
+  });
+  let excess=0;
+  for (const [key,count] of hist[0]) excess+=Math.max(0,count-(hist[1].get(key)||0));
+  return {colors,hist,excess};
+}
+
+function traceGap(data) {
+  const totals=data.map(({walks})=>walks.reduce((a,b)=>a.map((x,i)=>x+b[i])));
+  const j=totals[0].findIndex((x,i)=>x!==totals[1][i]);
+  return [j,totals[0][j]-totals[1][j]];
+}
+
+// UI
+const el=id=>document.getElementById(id);
+let r,data;
+function draw(side,L,result) {
+  const {colors,hist}=result, {graph,walks,pos,leaf}=data[side];
+  const plot=el("plot"+side);
+  const height=[0,164,173,200][r], radius=[0,8,5.3,2.05][r];
+  const xy=pos.map(([x,y])=>[16+888*x/leaf,16+y*(height-32)/(r+1)]);
+  plot.setAttribute("viewBox","0 0 920 "+height);
+  const paths=[];
+  graph.forEach((adj,v)=>adj.forEach(w=>{
+    if(v<w) paths.push("M"+xy[v]+"L"+xy[w]);
+  }));
+  let svg='<path fill="none" stroke="#98adae" stroke-width="'+(r===3?1:1.6)+'" d="'+paths.join(" ")+'"/>';
+  xy.forEach(([x,y],v)=>{
+    const code=colors[side][v];
+    const extra=hist[side].get(code)>(hist[1-side].get(code)||0);
+    svg+='<circle cx="'+x+'" cy="'+y+'" r="'+radius+'" fill="'+(extra?"#b64618":"#244e58")+'"><title>Vertex '+v+' · color '+code+' · returns at '+L+' steps = '+walks[v][L]+'</title></circle>';
+  });
+  plot.innerHTML=svg;
+  el("cap"+side).textContent=(side?"Balanced":"Unbalanced")+" · "+hist[side].size+" distinct colors";
+}
+
+function render(){
+  const L=+el("length").value,k=+el("round").value;
+  el("len").textContent=L;
+  const result=evaluate(data,k,L,el("ecc").checked);
+  const same=result.excess===0;
+  el("answer").className=same?"same":"split";
+  el("result").textContent=same?"The histograms agree.":"The histograms differ.";
+  el("detail").textContent=same!==agrees(r,k,L)?"Unexpected mismatch with the formula.":
+    (same?"All vertices can be matched by color.":result.excess+" vertices on each side remain unmatched by color.")+
+    (k<=r?" At round "+k+" the first separating length is "+cutoff(r-k)+".":" Distance updates alone suffice.");
+  document.querySelectorAll("#map button").forEach(b=>b.setAttribute("aria-pressed",
+    +b.dataset.k===k&&L>=+b.dataset.lo&&L<=+b.dataset.hi?"true":"false"));
+  draw(0,L,result);
+  draw(1,L,result);
+}
+
+function loadPair() {
+  r=+el("order").value;
+  data=trees(r);
+  const j=cutoff(r);
+  const [m,gap]=traceGap(data);
+  const pairs=data.map(d=>d.ends.map(v=>d.walks[v][j].toLocaleString("en-US")).join(" and "));
+  el("trace").textContent="At length "+j+" the two top vertices have "+pairs[0]+" returns in the unbalanced tree, compared with "+pairs[1]+" in the balanced tree. The total over all vertices first changes at length "+m+", by "+gap.toLocaleString("en-US")+".";
+  el("explain").textContent="Here r = "+r+" and each tree has (14 · 4ʳ − 2) / 3 = "+data[0].graph.length+" vertices. The formula holds for every positive integer r on the constructed pairs.";
+  const map=el("map"),starts=[0,...Array.from({length:r+1},(_,i)=>cutoff(i))];
+  map.replaceChildren();
+  map.style.gridTemplateColumns="64px repeat("+starts.length+",1fr)";
+  el("round").replaceChildren();
+  function label(s){const b=document.createElement("span"); b.textContent=s; map.append(b);}
+  label("k / L");
+  const ends=starts.map((lo,i)=>i===starts.length-1?j:starts[i+1]-1);
+  starts.forEach((lo,i)=>label(lo===j?j+"+":lo+"–"+ends[i]));
+  for(let k=0;k<=r+1;k++){
+    el("round").add(new Option(k,k));
+    label("k = "+k);
+    starts.forEach((lo,i)=>{
+      const b=document.createElement("button");
+      const same=agrees(r,k,lo);
+      b.className=same?"same":"split";
+      b.textContent=same?"Agree":"Split";
+      b.setAttribute("aria-label","Round "+k+", length "+lo+", "+b.textContent);
+      Object.assign(b.dataset,{k,lo,hi:ends[i]});
+      b.onclick=()=>{el("length").value=lo;el("round").value=k;render();};
+      map.append(b);
+    });
+  }
+  el("length").max=j;
+  el("length").value=cutoff(r-1);
+  el("round").value=1;
+  render();
+}
+el("order").onchange=loadPair;
+for(const id of ["round","length","ecc"]) el(id).oninput=render;
+loadPair();
+</script>
+</html>

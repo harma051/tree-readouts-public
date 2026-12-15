@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When do two trees look different?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f6;color:#162e42;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1090px;padding:24px 20px 42px;margin:auto}
+h1{margin:0 0 4px;font-size:clamp(24px,4vw,34px);letter-spacing:-.035em}
+h2{margin:0;font-size:20px;letter-spacing:-.02em}
+p{margin:5px 0 12px}small,.muted{color:#4c6272}
+.row,.options,.between{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.options{gap:4px}
+button,select{font:inherit;color:inherit;background:white;border:1px solid #bbcbd1;border-radius:7px;padding:6px 13px;cursor:pointer;font-weight:600}
+button:hover,select:hover{background:#ebf3f6}
+button[aria-pressed=true]{background:#173e54;color:white;border-color:#173e54}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #e97e34;outline-offset:2px}
+[hidden]{display:none!important}
+.panel{border:1px solid #cddadd;background:white;border-radius:12px;padding:16px 20px;margin:14px 0}
+.rule{border-top:1px solid #dde6e8;padding-top:12px;margin-top:12px}
+.verdict{font-weight:700;color:#006d5c}
+.verdict[data-split=true]{color:#a24212}
+.pictures{overflow-x:auto;margin:0 -10px}
+svg{display:block;width:100%;min-width:670px;font:700 16px system-ui,sans-serif}
+svg circle{cursor:pointer;stroke:white;stroke-width:1.2}
+svg circle:hover{stroke:#131b2d;stroke-width:2.5}
+.sub{font-size:14px}
+output{font-weight:700;font-variant-numeric:tabular-nums}
+input{accent-color:#125573;flex:1;min-width:120px}
+.numbers{margin-top:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.numbers div{background:#f3f7f8;padding:10px;border-radius:6px}
+.numbers output{font:600 17px/1.35 ui-monospace,monospace;display:block;overflow-wrap:anywhere}
+.numbers output.long{font-size:13px}
+#caption{min-height:24px}
+summary{cursor:pointer;font-weight:650}
+details{color:#40586a;font-size:15px}
+@media(max-width:675px){main{padding:16px 10px}.panel{padding:12px}.numbers{grid-template-columns:1fr;gap:5px}
+button,select{padding:5px 9px}#caption{min-height:0}}
+</style>
+<main>
+<h1>When do two trees look different?</h1>
+<p class="muted">Each pair below ties for two distance rounds. Compare that test with counting closed walks.</p>
+<div class="row">
+<strong>Vertices per tree</strong>
+<div class="options" id="sizes" role="group" aria-label="Vertices per tree"></div>
+<label id="variant" hidden>Extra vertices
+<select id="mode"><option value="0">Added earlier</option><option value="1">Split evenly</option><option value="2">Added later</option></select></label>
+</div>
+<p id="caption"></p>
+<section class="panel">
+<div class="between">
+<h2>1 &nbsp; Distance colors</h2>
+<div class="row"><strong>Round</strong><div class="options" id="rounds" role="group" aria-label="Distance rounds"></div></div>
+<div id="matched" class="verdict" aria-live="polite"></div>
+</div>
+<p class="sub muted">Choose a vertex to highlight every vertex of its color in orange. The center or central edge is at the top.</p>
+<div id="view" class="pictures"></div>
+<div class="between rule">
+<label for="vertex">Inspect a vertex &nbsp;<select id="vertex"></select></label>
+<span id="classSize" class="sub" aria-live="polite"></span>
+</div>
+</section>
+<section class="panel">
+<div class="between"><h2>2 &nbsp; Closed walks</h2><span id="first" class="verdict"></span></div>
+<p class="sub muted">Start anywhere, follow exactly this many edges and return to the start. Repeated vertices and edges are allowed.</p>
+<div class="row"><label for="len">Length <output id="length"></output></label>
+<input type="range" min="0" id="len" value="28"><button id="jump">First difference</button></div>
+<div class="numbers">
+<div><small>Tree A</small><output id="a"></output></div>
+<div><small>Tree B</small><output id="b"></output></div>
+<div><small>Absolute difference</small><output id="gap" class="verdict" aria-live="polite"></output></div>
+</div>
+</section>
+<section class="panel" aria-labelledby="predict-title">
+<h2 id="predict-title">3 &nbsp; Predict every possible first difference</h2>
+<p class="sub muted">This calculator covers all nonisomorphic trees tied for the selected number of rounds, up to the vertex limit. It uses the theorem proved in SharpPrefix.lean. The two trees above are separate examples for round two.</p>
+<div class="row">
+<label>Rounds <select id="depth" aria-label="Number of distance rounds"></select></label>
+<label for="excess">Vertices per tree, at most <output id="limit"></output></label>
+<input id="excess" type="range" min="0" max="3" value="3">
+</div>
+<p class="sub" id="rangeHint"></p>
+<div class="numbers">
+<div><small>Possible first lengths</small><output id="options"></output></div>
+<div><small>Check all totals through</small><output id="cut"></output></div>
+<div><small>First absolute gap at that cutoff</small><output id="prediction" class="long"></output></div>
+</div>
+<p class="rule sub" id="sharp" aria-live="polite"></p>
+<button id="try">Check this prediction above</button>
+</section>
+<details>
+<summary>How this works</summary>
+<p>All vertices begin with the same color. Each update records the old color and the multiset of pairs of distance and old color over all vertices. Each dot counts once. A color with 5 copies in one tree and 3 in the other gives 3 matches. The drawing highlights a single class. The total at the top counts every class.</p>
+<p>The page constructs the trees and computes both tests locally. For each starting vertex, it sends a count of one along every possible walk using exact integer addition. At each step the count back at the start contributes to the total. The slider covers lengths 0 through the order of the tree. Agreement through that order forces the same adjacency spectrum by Newton's identities, hence equal totals forever.</p>
+<p>The 74- and 75-vertex cases cover every possible two-round collision of those sizes. At 76 or 77 vertices every such pair first differs at 28 or 30. The examples at 90 and 102 lie outside the calculator’s guarantee.</p>
+</details>
+</main>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const start = () => [[[],[[],[]]],[[[]],[[]]]];
+function seed(){
+  const cherry=[[],[]], path=[[[]]], fork=[[[]],[[]]];
+  return [[cherry,[cherry],[cherry]],[fork,path,path]];
+}
+function exchange([a,b],[c,d],extra=0){
+  while(extra-- > 0){ a=[a]; b=[b]; }
+  return [[a.concat(c), b.concat(d)], [a.concat(d), b.concat(c)]];
+}
+function makePair(n,i){
+  const base = start();
+  const first = exchange(base, base, n===90 ? 2-i : 0);
+  const left = n===102 ? exchange(seed(),base) : first;
+  return exchange(left, first, n===90 ? 4*i : n===76 ? 1 : 0);
+}
+function graph([a,b], subdivide){
+  const adj=[], edges=[], points=[];
+  function node(x,y,core=false){
+    adj.push([]); points.push({x,y,core}); return adj.length-1;
+  }
+  function link(u,v){ edges.push([u,v]); adj[u].push(v); adj[v].push(u); }
+  const rootA=node(306,16,true), rootB=node(764,16,true);
+  if(subdivide){
+    const middle=node(535,16,true);
+    points[0].core=points[1].core=false;
+    link(rootA,middle);link(middle,rootB);
+  }else link(rootA,rootB);
+  const weight = t => t.reduce((s,x)=>s+weight(x),0)||1;
+  function children(u,t,x,w,h){
+    const unit=w/weight(t);
+    for(const child of t){
+      const size=unit*weight(child);
+      const v=node(x+size/2,h);
+      link(u,v);children(v,child,x,size,h+1);x+=size;
+    }
+  }
+  children(0,a,80,450,1); children(1,b,540,450,1);
+  const depth=Math.max(...points.slice(subdivide?3:2).map(p=>p.y));
+  points.slice(subdivide?3:2).forEach(p=>p.y=16+p.y*120/depth);
+  return {adj,points,edges};
+}
+function distances({adj}){
+  return adj.map((_,i)=>{
+    const row=Array(adj.length).fill(-1), queue=[i];
+    row[i]=0;
+    for(const v of queue)for(const u of adj[v])if(row[u]<0){
+      row[u]=row[v]+1;queue.push(u);
+    }
+    return row;
+  });
+}
+function colors(pair){
+  const d=pair.map(distances);
+  const history=[pair.map(g=>g.adj.map(()=>0))];
+  for(let r=0;r<3;r++){
+    const palette=new Map();
+    history.push(d.map((table,g)=>table.map((ds,i)=>{
+      const c=history[r][g];
+      const key=c[i]+'|'+ds.map((v,j)=>v+':'+c[j]).sort().join(',');
+      if(!palette.has(key))palette.set(key,palette.size);
+      return palette.get(key);
+    })));
+  }
+  return history;
+}
+function totals({adj}){
+  const n=adj.length, ans=Array(n+1).fill(0n);
+  for(let start=0;start<n;start++){
+    let x=Array(n).fill(0n);
+    x[start]=1n;
+    for(let k=0;k<=n;k++){
+      ans[k]+=x[start];
+      if(k===n) break;
+      x=adj.map(ns=>ns.reduce((s,v)=>s+x[v],0n));
+    }
+  }
+  return ans;
+}
+function overlap([a,b]){
+  const count=new Map();
+  for(const x of b)count.set(x,(count.get(x)||0)+1);
+  let total=0;
+  for(const x of a)if(count.get(x)>0){count.set(x,count.get(x)-1);total++;}
+  return total;
+}
+function evaluate(n,i){
+  const pair=makePair(n,i).map(t=>graph(t,n===75));
+  if(pair.some(g=>g.adj.length!==n||g.edges.length!==n-1))throw Error('Graph size');
+  const history=colors(pair), trace=pair.map(totals);
+  const first=trace[0].findIndex((v,k)=>v!==trace[1][k]);
+  return {pair,history,trace,first};
+}
+let order=74, round=2, data;
+const notes={
+  74:'The smallest possible pair. Length 28 is the first closed-walk total that works.',
+  75:'Subdivide the central edge. The added vertex keeps its color match in round three.',
+  76:'Two extra parents delay the first unequal total by two steps. Try length 28, then 30.',
+  90:'Choose where the 16 extra vertices go. The size stays fixed while the first unequal length changes.',
+  102:'These trees have identical adjacency spectra. Try round three to see distance colors separate them.'
+};
+function choices(id,options,change){
+  for(const k of options){
+    const button=document.createElement('button');
+    button.textContent=k;button.onclick=()=>change(k);el(id).append(button);
+  }
+}
+function active(id,value){
+  for(const b of el(id).children)b.setAttribute('aria-pressed',Number(b.textContent)===value);
+}
+function draw(){
+  active('rounds',round);
+  const c=data.history[round], n=overlap(c), mark=+el('vertex').value;
+  const key=c[Math.floor(mark/order)][mark%order];
+  const counts=c.map(vs=>vs.filter(x=>x===key).length);
+  el('matched').textContent=n===order?'All '+n+' vertices match':n+' of '+order+' vertices match';
+  el('matched').dataset.split=n!==order;
+  el('classSize').textContent='Highlighted class    ·    '+counts[0]+' in Tree A    ·    '+counts[1]+' in Tree B';
+  el('view').innerHTML=data.pair.map(({points,edges},g)=>{
+    const lines=edges.map(([u,v])=>'M'+points[u].x+','+points[u].y+'L'+points[v].x+','+points[v].y).join('');
+    const label='Tree '+(g?'B':'A');
+    const dots=points.map(({x,y,core},i)=>{
+      const match=c[g][i]===key;
+      const color=match?'#b64613':core?'#172e40':'#2e7a7c';
+      return '<circle data-i="'+(g*order+i)+'" cx="'+x+'" cy="'+y+'" r="'+(match?7:core?6:4.6)+'" fill="'+color+'"><title>'+label+', vertex '+(i+1)+'</title></circle>';
+    });
+    return '<svg viewBox="0 0 1000 153" role="img" aria-label="'+label+'"><text x="10" y="28" fill="#162e42">'+label+'</text><path stroke="#70919d" stroke-width="1.7" fill="none" d="'+lines+'"/>'+dots.join('')+'</svg>';
+  }).join('');
+}
+function showLength(){
+  const k=+el('len').value;
+  el('length').textContent=k;
+  const [a,b]=data.trace.map(t=>t[k]);
+  for(const [id,x] of [['a',a],['b',b],['gap',a>b?a-b:b-a]]){
+    el(id).textContent=x.toLocaleString('en-US');
+    el(id).classList.toggle('long',el(id).textContent.length>24);
+  }
+  el('gap').dataset.split=a!==b;
+}
+function loadCase(n){
+  order=n;active('sizes',n);
+  el('variant').hidden=n!==90;
+  el('caption').textContent=notes[n];
+  data=evaluate(n,+el('mode').value);
+  el('vertex').replaceChildren();
+  for(let i=0;i<2*n;i++)el('vertex').add(new Option((i<n?'A':'B')+' · '+(i%n+1),i));
+  el('first').dataset.split=data.first>=0;
+  el('first').textContent=data.first<0?'All lengths agree':'First difference at length '+data.first;
+  el('jump').hidden=data.first<0;
+  el('len').max=n;
+  draw();showLength();
+}
+choices('sizes',[74,75,76,90,102],loadCase);
+choices('rounds',[0,1,2,3],k=>{round=k;draw()});
+el('mode').onchange=()=>loadCase(90);
+el('len').oninput=showLength;
+el('jump').onclick=()=>{el('len').value=data.first;showLength()};
+el('vertex').onchange=draw;
+el('view').onclick=e=>{if(e.target.hasAttribute('data-i')){el('vertex').value=e.target.dataset.i;draw()}};
+loadCase(74);
+
+// Exact statement for an order cap. No enumeration is needed here.
+function predict(r,e){
+  const p=(14*4**r-2)/3, base=8*2**r-4, last=base+2*Math.floor(e/2);
+  const gap=BigInt(last)*(2n**BigInt(2**(r+1)-2));
+  return {p,base,last,gap,order:p+last-base};
+}
+function updatePrediction(){
+  const r=Number(el('depth').value), e=Number(el('excess').value);
+  const {p,base,last,gap,order}=predict(r,e);
+  el('limit').textContent=(p+e).toLocaleString('en-US');
+  el('rangeHint').textContent='Minimum '+p.toLocaleString('en-US')+' · '+e+' extra. The theorem covers 0 to '+(2**r-1)+' extra vertices.';
+  el('options').textContent=base===last ? base : base===last-2 ? base+' or '+last : last-base<=8 ? Array.from({length:(last-base)/2+1},(_,i)=>base+2*i).join(', ') : base+', '+(base+2)+', …, '+last;
+  el('cut').textContent=last;
+  el('prediction').textContent=gap.toString();
+  el('sharp').textContent='At '+order.toLocaleString('en-US')+' vertices, a pair agrees through length '+(last-1)+' and first differs at '+last+'. Every nonisomorphic tied pair under this cap differs by then.';
+  el('try').hidden=r!==2;
+  el('try').onclick=()=>{
+    round=2;
+    el('len').value=last;
+    loadCase(order);
+    el('jump').scrollIntoView({block:'center'});
+  };
+}
+for(let r=1;r<=8;r++)el('depth').add(new Option(r,r));
+el('depth').value='2';
+el('depth').onchange=()=>{
+  el('excess').max=2**Number(el('depth').value)-1;
+  el('excess').value=el('excess').max;
+  updatePrediction();
+};
+el('excess').oninput=updatePrediction;
+updatePrediction();
+</script>
+</html>

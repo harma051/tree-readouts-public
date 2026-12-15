@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 286" width="880" height="286" role="img" aria-labelledby="title desc">
+  <title id="title">One switch changes two walk counts while preserving their sum</title>
+  <desc id="desc">The outer circles show round-four scores. Crossing pairs 42 with 43 twice, giving 85 and 85. Matching like scores gives 84 and 86. Both pairs sum to 170.</desc>
+  <rect width="880" height="286" rx="16" fill="#f1f7f6"/>
+  <path d="M440 24 V262" stroke="#bed6d4"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#14353e">
+    <g transform="translate(0,0)">
+      <text x="220" y="38" font-size="20" font-weight="bold">0   ·   Crossed</text>
+      <path d="M84 99 H220 L356 185 M84 185 H220 L356 99" fill="none" stroke="#67868c" stroke-width="3"/>
+      <path d="M270 131 L306 154" stroke="#f1f7f6" stroke-width="11"/>
+      <path d="M270 131 L306 154" stroke="#67868c" stroke-width="3"/>
+      <circle cx="84" cy="99" r="25" fill="#006c63"/>
+      <text x="84" y="107" font-size="21" font-weight="bold" fill="white">42</text>
+      <circle cx="220" cy="99" r="32" fill="#14353e"/>
+      <text x="220" y="107" font-size="24" font-weight="bold" fill="white">85</text>
+      <circle cx="356" cy="99" r="25" fill="#006c63"/>
+      <text x="356" y="107" font-size="21" font-weight="bold" fill="white">42</text>
+      <circle cx="84" cy="185" r="25" fill="#a6441b"/>
+      <text x="84" y="193" font-size="21" font-weight="bold" fill="white">43</text>
+      <circle cx="220" cy="185" r="32" fill="#14353e"/>
+      <text x="220" y="193" font-size="24" font-weight="bold" fill="white">85</text>
+      <circle cx="356" cy="185" r="25" fill="#a6441b"/>
+      <text x="356" y="193" font-size="21" font-weight="bold" fill="white">43</text>
+      <text x="220" y="259" font-size="21">85 + 85 = 170</text>
+    </g>
+    <g transform="translate(440,0)">
+      <text x="220" y="38" font-size="20" font-weight="bold">1   ·   Matched</text>
+      <path d="M84 99 H220 L356 99 M84 185 H220 L356 185" fill="none" stroke="#67868c" stroke-width="3"/>
+      <circle cx="84" cy="99" r="25" fill="#006c63"/>
+      <text x="84" y="107" font-size="21" font-weight="bold" fill="white">42</text>
+      <circle cx="220" cy="99" r="32" fill="#14353e"/>
+      <text x="220" y="107" font-size="24" font-weight="bold" fill="white">84</text>
+      <circle cx="356" cy="99" r="25" fill="#006c63"/>
+      <text x="356" y="107" font-size="21" font-weight="bold" fill="white">42</text>
+      <circle cx="84" cy="185" r="25" fill="#a6441b"/>
+      <text x="84" y="193" font-size="21" font-weight="bold" fill="white">43</text>
+      <circle cx="220" cy="185" r="32" fill="#14353e"/>
+      <text x="220" y="193" font-size="24" font-weight="bold" fill="white">86</text>
+      <circle cx="356" cy="185" r="25" fill="#a6441b"/>
+      <text x="356" y="193" font-size="21" font-weight="bold" fill="white">43</text>
+      <text x="220" y="259" font-size="21">84 + 86 = 170</text>
+    </g>
+  </g>
+</svg>
